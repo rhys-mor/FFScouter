@@ -302,6 +302,47 @@ x-ratelimit-remaining: 118\n",
   });
 });
 
+test.each([
+  "X-Ratelimit-Reset-Timestamp: 1768192440\n\
+X-Ratelimit-Limit: 120\n\
+X-Ratelimit-Remaining: 118\n",
+  "X-RATELIMIT-RESET-TIMESTAMP: 1768192440\r\n\
+ X-RATELIMIT-LIMIT : 120\r\n\
+X-RateLimit-Remaining\t: 118\r\n",
+])(
+  "check_key reads rate-limit header names in any case: %j",
+  async (headers) => {
+    const requester: typeof gmRequest = vi
+      .fn()
+      .mockResolvedValue(bounty_mock_response(200, { key: "k" }, headers));
+    const resp = await check_key("k", requester);
+    expect("limits" in resp && resp.limits).toEqual(PARSED_RATE_LIMITS);
+  },
+);
+
+test.each([
+  ["remaining", "1768192440", "120", "abc"],
+  ["limit", "1768192440", "NaN", "118"],
+  ["remaining", "1768192440", "120", "9".repeat(400)],
+  ["reset", "9".repeat(20), "120", "118"],
+])(
+  "check_key returns no limits when the %s header is not a number",
+  async (_field, reset, limit, remaining) => {
+    const headers = `x-ratelimit-reset-timestamp: ${reset}\n\
+x-ratelimit-limit: ${limit}\n\
+x-ratelimit-remaining: ${remaining}\n`;
+    const requester: typeof gmRequest = vi
+      .fn()
+      .mockResolvedValue(bounty_mock_response(200, { key: "k" }, headers));
+    const resp = await check_key("k", requester);
+    expect(resp).toEqual({
+      result: { key: "k" },
+      blank: false,
+      limits: undefined,
+    });
+  },
+);
+
 test("check_key empty response", async () => {
   const empty: typeof gmRequest = vi.fn().mockResolvedValue(null);
   expect(await check_key("some-key", empty)).toEqual({

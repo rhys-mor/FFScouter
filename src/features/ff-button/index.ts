@@ -92,14 +92,24 @@ export async function update_ff_targets(force = false): Promise<void> {
   }
 }
 
-export function get_next_target_index(maxLen: number): number {
+// The stored index of the next target. The getter checks only that it is a
+// number, so an index below 0 or not whole reads as 0, its default.
+function stored_target_index(): number {
   const val = ffconfig.chain_target_index;
+  return Number.isInteger(val) && val >= 0 ? val : 0;
+}
+
+export function get_next_target_index(maxLen: number): number {
+  // An index past the list reads as 0, and the next index follows from the
+  // index that this press gives.
+  const stored = stored_target_index();
+  const val = stored < maxLen ? stored : 0;
   let nextVal = val + 1;
   if (nextVal >= maxLen) {
     nextVal = 0;
   }
   ffconfig.chain_target_index = nextVal;
-  return val < maxLen ? val : 0;
+  return val;
 }
 
 export function get_random_chain_target(): FFTarget | null {
@@ -126,7 +136,7 @@ export function update_anchor_attributes(anchor: HTMLAnchorElement) {
     return;
   }
 
-  const idx = ffconfig.chain_target_index;
+  const idx = stored_target_index();
   const currentTarget = cached.targets[idx < cached.targets.length ? idx : 0];
   if (!currentTarget) {
     anchor.href = "#";

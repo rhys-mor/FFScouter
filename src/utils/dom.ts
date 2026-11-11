@@ -44,13 +44,24 @@ export enum GaugeAttachMode {
 }
 
 export function extract_id_from_url(url: string): PlayerId | null {
-  const parsed = new URL(url);
-  const search = new URLSearchParams(parsed.search);
+  // Text that is not an absolute URL, such as a relative href, names no
+  // player. new URL throws on it.
+  let search: URLSearchParams;
+  try {
+    search = new URL(url).searchParams;
+  } catch {
+    return null;
+  }
 
   for (const param of ID_PARAMS) {
     const v = search.get(param);
-    if (v) {
-      return Number.parseInt(v, 10);
+    if (!v) continue;
+    // A value names a player only when it parses to a positive safe
+    // integer. Otherwise try the next parameter. parseInt still reads a
+    // prefix, so "12abc" gives 12.
+    const id = Number.parseInt(v, 10);
+    if (Number.isSafeInteger(id) && id > 0) {
+      return id;
     }
   }
 
